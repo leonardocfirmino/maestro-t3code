@@ -168,6 +168,13 @@ import {
   MAESTRO_WS_METHODS,
   MaestroAddonStatus,
   MaestroContractValidation,
+  MaestroGetRunInput,
+  MaestroRunError,
+  MaestroRunEvent,
+  MaestroRunSnapshot,
+  MaestroStartWaveInput,
+  MaestroStartWaveResult,
+  MaestroSubscribeRunInput,
   MaestroValidateContractInput,
 } from "./maestro.ts";
 
@@ -361,6 +368,25 @@ export const WsMaestroValidateContractRpc = Rpc.make(MAESTRO_WS_METHODS.validate
   payload: MaestroValidateContractInput,
   success: MaestroContractValidation,
   error: EnvironmentAuthorizationError,
+});
+
+export const WsMaestroStartWaveRpc = Rpc.make(MAESTRO_WS_METHODS.startWave, {
+  payload: MaestroStartWaveInput,
+  success: MaestroStartWaveResult,
+  error: Schema.Union([MaestroRunError, EnvironmentAuthorizationError]),
+});
+
+export const WsMaestroGetRunRpc = Rpc.make(MAESTRO_WS_METHODS.getRun, {
+  payload: MaestroGetRunInput,
+  success: MaestroRunSnapshot,
+  error: Schema.Union([MaestroRunError, EnvironmentAuthorizationError]),
+});
+
+export const WsMaestroSubscribeRunRpc = Rpc.make(MAESTRO_WS_METHODS.subscribeRun, {
+  payload: MaestroSubscribeRunInput,
+  success: MaestroRunEvent,
+  error: Schema.Union([MaestroRunError, EnvironmentAuthorizationError]),
+  stream: true,
 });
 
 export const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -834,6 +860,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerDiscoverSourceControlRpc,
   WsMaestroGetStatusRpc,
   WsMaestroValidateContractRpc,
+  WsMaestroStartWaveRpc,
+  WsMaestroGetRunRpc,
+  WsMaestroSubscribeRunRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetProcessResourceHistoryRpc,

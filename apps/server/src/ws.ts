@@ -31,6 +31,8 @@ import {
   OrchestrationSearchThreadsError,
   OrchestrationGetTurnDiffError,
   MAESTRO_WS_METHODS,
+  MaestroRunError,
+  type MaestroRunEvent,
   ORCHESTRATION_WS_METHODS,
   type ProjectId,
   type ProjectEntriesFailure,
@@ -127,6 +129,11 @@ const isOrchestrationDispatchCommandError = Schema.is(OrchestrationDispatchComma
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 const EDITOR_DISCOVERY_TIMEOUT = Duration.seconds(5);
+const maestroAddon = createMaestroAddon();
+
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
 
 export const resolveAvailableEditorsForConfig = <A, E, R>(
   discovery: Effect.Effect<ReadonlyArray<A>, E, R>,
@@ -355,7 +362,6 @@ const makeWsRpcLayer = (
   WsRpcGroup.toLayer(
     Effect.gen(function* () {
       const currentSessionId = currentSession.sessionId;
-      const maestroAddon = createMaestroAddon();
       const crypto = yield* Crypto.Crypto;
       const projectionSnapshotQuery = yield* ProjectionSnapshotQuery.ProjectionSnapshotQuery;
       const orchestrationEngine = yield* OrchestrationEngine.OrchestrationEngineService;
@@ -1509,6 +1515,51 @@ const makeWsRpcLayer = (
           observeRpcEffect(
             MAESTRO_WS_METHODS.validateContract,
             Effect.succeed(maestroAddon.validateContract(input.markdown)),
+            { "rpc.aggregate": "maestro" },
+          ),
+        [MAESTRO_WS_METHODS.startWave]: (input) =>
+          observeRpcEffect(
+            MAESTRO_WS_METHODS.startWave,
+            Effect.tryPromise({
+              try: () => maestroAddon.startWave(input),
+              catch: (cause) => new MaestroRunError({ detail: errorMessage(cause) }),
+            }),
+            { "rpc.aggregate": "maestro" },
+          ),
+        [MAESTRO_WS_METHODS.getRun]: (input) =>
+          observeRpcEffect(
+            MAESTRO_WS_METHODS.getRun,
+            Effect.gen(function* () {
+              const run = maestroAddon.getRun(input.runId);
+              if (run === undefined) {
+                return yield* Effect.fail(
+                  new MaestroRunError({ detail: `run não encontrado: ${input.runId}` }),
+                );
+              }
+              return run;
+            }),
+            { "rpc.aggregate": "maestro" },
+          ),
+        [MAESTRO_WS_METHODS.subscribeRun]: (input) =>
+          observeRpcStreamEffect(
+            MAESTRO_WS_METHODS.subscribeRun,
+            Effect.gen(function* () {
+              if (maestroAddon.getRun(input.runId) === undefined) {
+                return yield* Effect.fail(
+                  new MaestroRunError({ detail: `run não encontrado: ${input.runId}` }),
+                );
+              }
+              const queue = yield* Queue.unbounded<MaestroRunEvent>();
+              const unsubscribe = maestroAddon.subscribeRun(
+                input.runId,
+                input.afterSequence ?? 0,
+                (event) => {
+                  void Effect.runPromise(Queue.offer(queue, event)).catch(() => undefined);
+                },
+              );
+              yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
+              return Stream.fromQueue(queue);
+            }),
             { "rpc.aggregate": "maestro" },
           ),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
