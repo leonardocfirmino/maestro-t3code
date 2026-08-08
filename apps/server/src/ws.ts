@@ -30,6 +30,7 @@ import {
   OrchestrationGetSnapshotError,
   OrchestrationSearchThreadsError,
   OrchestrationGetTurnDiffError,
+  MAESTRO_WS_METHODS,
   ORCHESTRATION_WS_METHODS,
   type ProjectId,
   type ProjectEntriesFailure,
@@ -59,6 +60,7 @@ import {
   WsRpcGroup,
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+import { createMaestroAddon } from "@t3tools/maestro-addon";
 import { HttpRouter, HttpServerRequest, HttpServerRespondable } from "effect/unstable/http";
 import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
 
@@ -353,6 +355,7 @@ const makeWsRpcLayer = (
   WsRpcGroup.toLayer(
     Effect.gen(function* () {
       const currentSessionId = currentSession.sessionId;
+      const maestroAddon = createMaestroAddon();
       const crypto = yield* Crypto.Crypto;
       const projectionSnapshotQuery = yield* ProjectionSnapshotQuery.ProjectionSnapshotQuery;
       const orchestrationEngine = yield* OrchestrationEngine.OrchestrationEngineService;
@@ -1497,6 +1500,16 @@ const makeWsRpcLayer = (
             {
               "rpc.aggregate": "server",
             },
+          ),
+        [MAESTRO_WS_METHODS.getStatus]: (_input) =>
+          observeRpcEffect(MAESTRO_WS_METHODS.getStatus, Effect.succeed(maestroAddon.status()), {
+            "rpc.aggregate": "maestro",
+          }),
+        [MAESTRO_WS_METHODS.validateContract]: (input) =>
+          observeRpcEffect(
+            MAESTRO_WS_METHODS.validateContract,
+            Effect.succeed(maestroAddon.validateContract(input.markdown)),
+            { "rpc.aggregate": "maestro" },
           ),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
           observeRpcEffect(

@@ -164,6 +164,12 @@ import {
   SourceControlRepositoryLookupInput,
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
+import {
+  MAESTRO_WS_METHODS,
+  MaestroAddonStatus,
+  MaestroContractValidation,
+  MaestroValidateContractInput,
+} from "./maestro.ts";
 
 export const WS_METHODS = {
   // Project registry methods
@@ -342,6 +348,18 @@ export const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSetting
 export const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourceControl, {
   payload: Schema.Struct({}),
   success: SourceControlDiscoveryResult,
+  error: EnvironmentAuthorizationError,
+});
+
+export const WsMaestroGetStatusRpc = Rpc.make(MAESTRO_WS_METHODS.getStatus, {
+  payload: Schema.Struct({}),
+  success: MaestroAddonStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+export const WsMaestroValidateContractRpc = Rpc.make(MAESTRO_WS_METHODS.validateContract, {
+  payload: MaestroValidateContractInput,
+  success: MaestroContractValidation,
   error: EnvironmentAuthorizationError,
 });
 
@@ -814,6 +832,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,
   WsServerDiscoverSourceControlRpc,
+  WsMaestroGetStatusRpc,
+  WsMaestroValidateContractRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetProcessResourceHistoryRpc,
